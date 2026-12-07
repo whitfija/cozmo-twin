@@ -1,0 +1,33 @@
+# Marker plate on Cozmo. PLACEHOLDER values: replace with your measurements.
+# Plate frame: origin at plate center, +X Cozmo's front, +Y left, +Z up (mm).
+
+[plate]
+height_mm = 55.0            # plate center above the floor
+
+# hue in degrees [low, high]; low > high wraps through 0
+
+[[markers]]
+name = "red"
+pos = [25.0, 18.0, 0.0]
+hue = [345, 15]
+
+[[markers]]
+name = "green"
+pos = [25.0, -18.0, 0.0]
+hue = [90, 150]
+
+[[markers]]
+name = "blue"
+pos = [-25.0, -18.0, 0.0]
+hue = [200, 250]
+
+[[markers]]
+name = "yellow"
+pos = [-25.0, 18.0, 0.0]
+hue = [45, 70]
+
+[plate_to_body]             # plate frame -> model origin
+x = 0.0
+y = 0.0
+z = 0.0
+yaw_deg = 0.0

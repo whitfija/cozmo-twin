@@ -1,0 +1,24 @@
+# The L-shaped calibration platform. All lengths in mm.
+# World frame: origin at the floor sheet's front-left corner,
+# X right along the long edge, Y back toward the wall, Z up.
+
+[sheet]                     # both cardboard sheets: 7.5 x 5 in
+width_mm = 190.5
+height_mm = 127.0
+
+[floor]
+squares_x = 8               # inner corners must be odd x even (here 7 x 4)
+squares_y = 5
+square_mm = 22.0            # nominal size, used for printing
+# After gluing, measure across several squares, divide, and uncomment:
+# measured_x_mm = 22.0
+# measured_y_mm = 22.0
+
+[wall]
+squares_x = 8
+squares_y = 5
+square_mm = 22.0
+# measured_x_mm = 22.0
+# measured_y_mm = 22.0
+plane_y_mm = 127.0          # Y of the wall's front face
+bottom_z_mm = 0.0           # height of the wall sheet's bottom edge above the floor surface
