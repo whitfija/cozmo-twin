@@ -9,9 +9,7 @@ digital twin experiments for an [anki cozmo](https://anki.bot/products/cozmo-rob
 4. write json pose per frame, view on webpage with matching 3d cozmo model
 
 ### cozmo model
-not included in repo. get at https://codeberg.org/RazuProject/og-cozmo-model.git.
-- expects glb from blender
-- check measurements and licenses
+see [model info](src/cozmo_twin/viewer/static/README.md)
 
 ## install
 
