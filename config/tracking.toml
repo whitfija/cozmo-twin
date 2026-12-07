@@ -1,0 +1,15 @@
+# Starting values, to be tuned on real images.
+
+[markers]
+min_saturation = 0.45       # 0..1
+min_value = 0.25            # 0..1
+min_area_px = 30
+max_area_px = 3000
+min_circularity = 0.6
+
+[board]
+snap_radius_px = 8
+
+[limits]
+max_reproj_px = 3.0         # pose rejected above this
+max_extrinsic_drift_px = 2.0

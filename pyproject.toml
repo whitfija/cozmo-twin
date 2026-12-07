@@ -1,7 +1,7 @@
 [project]
 name = "cozmo-twin"
 version = "0.1.0"
-description = "Add your description here"
+description = "Digital twin of an Anki Cozmo, tracked from a single camera"
 readme = "README.md"
 authors = [
     { name = "james jakob whitfield", email = "whitfija@gmail.com" }
@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.scripts]
-cozmo-twin = "cozmo_twin:main"
+twin = "cozmo_twin.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
@@ -25,3 +25,10 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src"]

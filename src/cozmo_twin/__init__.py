@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from cozmo-twin!")
+"""cozmo-twin: digital twin of an Anki Cozmo from a single camera."""
