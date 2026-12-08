@@ -106,8 +106,10 @@ def test_default_plan_is_on_floor_corners_and_on_the_sheet():
 
 def test_floor_corner_matches_the_sheet_and_rejects_outside():
     board = load_board()
+    f = board.floor
     assert v.floor_corner(board, 1, 1) == (
-        round((190.5 - 8 * 22.225) / 2 + 22.225, 3), round((127 - 5 * 22.225) / 2 + 22.225, 3))
+        round((f.sheet_width_mm - f.squares_x * f.square_x_mm) / 2 + f.square_x_mm, 3),
+        round((f.sheet_height_mm - f.squares_y * f.square_y_mm) / 2 + f.square_y_mm, 3))
     with pytest.raises(ValueError):
         v.floor_corner(board, 8, 1)
     assert v.corner_label(board, 3.0, 4.0) == "(3.0, 4.0) mm"
