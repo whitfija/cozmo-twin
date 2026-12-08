@@ -40,7 +40,7 @@ uv run twin track --input data/captures            # image or folder -> out/pose
 planned, not built yet: `twin serve`, `twin synth`, `twin validate`, `twin track --live`.
 
 ## status
-see the status section of the [project plan](PROJECT_PLAN.md). robot dot positions in `config/robot.toml` are placeholders until measured.
+see the status section of the [project plan](PROJECT_PLAN.md). robot dot positions are in `config/robot.toml` (origin at the robot center).
 
 ## layout
 

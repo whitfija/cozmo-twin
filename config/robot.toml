@@ -1,5 +1,6 @@
 # colored dots on Cozmo
 # measured in inches and converted to mm.
+
 # Robot frame: origin at the CENTER of the robot (middle of length, width and height),
 # +X front, +Y left, +Z up (mm). color names a table in colors.toml.
 # plate.height_mm is the height of that center above the floor (half of the 2.75 in body height).
