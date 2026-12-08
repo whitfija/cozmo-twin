@@ -95,6 +95,7 @@ def test_default_plan_is_on_floor_corners_and_on_the_sheet():
     board, robot = load_board(), load_robot()
     rows = v.default_plan(board)
     assert len(rows) == 29 and len({t.name for t in rows}) == 29
+    assert {t.yaw_deg for t in rows if t.group == "grid"} == {0, 180}  # 90 shows only 2 dots
     assert {t.group for t in rows} == {"grid", "rotation", "slide", "repeat"}
     for t in rows:
         assert v.corner_label(board, t.x, t.y).startswith("corner")
@@ -177,6 +178,7 @@ def test_run_on_synthetic_shots(synthetic_set, tmp_path):
     assert [r["frame"] for r in records][:2] == ["a", "b"] and len(records) == 10  # no "missing"
     a = records[0]
     assert a["ok"] and a["truth"]["pos_mm"][:2] == [73.025, 52.388] and a["err"]["pos_mm"] < 1.5
+    assert abs(a["diag"]["tilt_deg"]) < 3 and abs(a["diag"]["z_offset_mm"]) < 5  # live records too
     blank = records[-1]
     assert not blank["ok"] and "truth" in blank and "err" not in blank
     for name in ("report.md", "summary.json", "results.csv", "floor_map.png", "errors.png",
@@ -306,3 +308,25 @@ def test_a_group_of_one_point_is_not_a_line():
     ms = [v.Measurement(v.Truth(f"r{k}", "repeat", 5, 5, 0), "ok", x=5, y=5, yaw_deg=0) for k in range(4)]
     s = v.summarize(ms)
     assert s["straightness"] == {} and "repeat" in s["repeatability"]
+
+
+def test_tracker_needs_the_configured_number_of_dots(tmp_path):
+    from cozmo_twin.tracking.track import Tracker
+
+    robot, camera, center = load_robot(), *_camera()
+    calib = tmp_path / "calib"
+    calib.mkdir()
+    K = camera.K.tolist()
+    (calib / "camera.json").write_text(json.dumps(
+        {"image_size": [1280, 720], "K": K, "undistort": {"K": K, "dist": [0, 0, 0, 0, 0]}}))
+    (calib / "extrinsics.json").write_text(json.dumps(
+        {"R": camera.R.tolist(), "T": camera.T.tolist()}))
+    tracker = Tracker(calib)
+    assert tracker.min_dots == 3  # config/tracking.toml
+    away = _render(robot, camera, center, 95.25, 74.613, 90)  # only the two yellow dots face us
+    result = tracker.process(away, "away", 0.0)
+    assert not result.record["ok"] and "need 3+" in result.record["reason"]
+    tracker.min_dots = 2
+    assert tracker.process(away, "away", 0.0).record["ok"]
+    front = tracker.process(_render(robot, camera, center, 95.25, 74.613, 0), "front", 0.0)
+    assert front.pnp and "tilt_deg" in front.record["diag"]

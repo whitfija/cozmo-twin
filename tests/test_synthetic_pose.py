@@ -63,3 +63,11 @@ def test_two_top_dots_at_different_heights_are_not():
     robot, camera, blobs = _scene(90)  # measured dots: 3.8 mm height difference
     pose = solve(blobs, robot, camera, 3.0)
     assert pose and not pose.ambiguous
+
+
+def test_min_dots_rejects_a_two_dot_pose():
+    robot, camera, blobs = _scene(90)  # facing away: only the two yellow dots show
+    assert solve(blobs, robot, camera, 3.0)  # fine with the default minimum of 2
+    assert solve(blobs, robot, camera, 3.0, min_dots=3) is None
+    robot, camera, blobs = _scene(40)  # four dots
+    assert solve(blobs, robot, camera, 3.0, min_dots=3)

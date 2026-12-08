@@ -17,9 +17,9 @@ import cv2
 import numpy as np
 
 from cozmo_twin.calibration.board import floor_points
-from cozmo_twin.config import Board, Robot, load_board
+from cozmo_twin.config import Board, load_board
 from cozmo_twin.core import geometry as g
-from cozmo_twin.tracking.pose import Camera, Pose
+from cozmo_twin.tracking.pose import Camera
 
 FIELDS = ["name", "group", "x_mm", "y_mm", "yaw_deg"]
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".bmp")
@@ -66,11 +66,11 @@ def corner_label(board: Board, x: float, y: float, tol_mm: float = 1.0) -> str:
 def default_plan(board: Board) -> list[Truth]:
     """placements on floor corners that keep a ~102 x 57 mm robot on the 190 x 127 mm sheet.
 
-    grid: 6 corners at 0 and at 90 degrees. rotation: one corner, 45 degree steps. slide: 3 squares
+    grid: 6 corners at 0 and at 180 degrees (facing 90 shows only the two yellow dots). rotation: one corner, 45 degree steps. slide: 3 squares
     along a grid line. repeat: the same placement 5 times (lift the robot and put it back).
     """
     rows: list[Truth] = []
-    for yaw in (0, 90):
+    for yaw in (0, 180):
         for j in (2, 3):
             for i in (3, 4, 5):
                 x, y = floor_corner(board, i, j)
@@ -206,40 +206,6 @@ class Measurement:
         return wrap_deg(self.yaw_deg - self.truth.yaw_deg)
 
 
-def pnp_check(robot: Robot, camera: Camera, blobs: dict, pose: Pose) -> dict | None:
-    """free 6-DOF pose of the matched dots with cv2.solvePnP, expressed in the world.
-
-    the floor solve assumes the robot is level at plate.height_mm; this one assumes nothing, so
-    its tilt and height offset measure how well that assumption (and the dot measurements) hold.
-    needs 4+ matched dots.
-    """
-    names = [m.name for m in robot.markers if m.name in pose.matches]
-    if len(names) < 4:
-        return None
-    local = np.array([m.pos for m in robot.markers if m.name in names], dtype=np.float64)
-    pixels = np.array(
-        [blobs[m.color][pose.matches[m.name]] for m in robot.markers if m.name in names],
-        dtype=np.float64,
-    )
-    ok, rvec, tvec = cv2.solvePnP(local, pixels, camera.K, None, flags=cv2.SOLVEPNP_SQPNP)
-    if not ok:
-        return None
-    rvec, tvec = cv2.solvePnPRefineLM(local, pixels, camera.K, None, rvec, tvec)
-    Rp = cv2.Rodrigues(rvec)[0]
-    Rw = camera.R.T @ Rp  # robot -> world
-    tw = camera.R.T @ (tvec.ravel() - camera.T)
-    back = g.project(local, camera.K, Rp, tvec.ravel())
-    return {
-        "x": float(tw[0]),
-        "y": float(tw[1]),
-        "yaw_deg": float(np.degrees(np.arctan2(Rw[1, 0], Rw[0, 0]))),
-        "tilt_deg": float(np.degrees(np.arccos(np.clip(Rw[2, 2], -1, 1)))),
-        "dz_mm": float(tw[2] - robot.plate_height_mm),
-        "reproj_px": g.rms(back, pixels),
-        "dots": len(names),
-    }
-
-
 def measure_all(rows, images: Path, tracker, overlays: Path | None = None):
     """track every shot. returns (measurements, poses.jsonl records for the viewer)."""
     results, records = [], []
@@ -261,12 +227,7 @@ def measure_all(rows, images: Path, tracker, overlays: Path | None = None):
         if record["ok"]:
             m.x, m.y, m.yaw_deg = record["pos_mm"][0], record["pos_mm"][1], record["yaw_deg"]
             m.reproj_px = record["diag"]["reproj_px"]
-            m.pnp = pnp_check(tracker.robot, tracker.camera, tracker.find_blobs(frame), res.pose)
-            if m.pnp:
-                record["diag"] |= {
-                    "tilt_deg": round(m.pnp["tilt_deg"], 2),
-                    "z_offset_mm": round(m.pnp["dz_mm"], 2),
-                }
+            m.pnp = res.pnp
             record["err"] = {
                 "pos_mm": round(m.pos_err, 2), "dx": round(m.dx, 2), "dy": round(m.dy, 2),
                 "yaw_deg": round(m.yaw_err, 2),

@@ -10,4 +10,5 @@ snap_radius_px = 8
 
 [limits]
 max_reproj_px = 3.0         # pose rejected above this
+min_dots = 3                # fewest matched dots that make a pose (2 = weak yaw, ambiguous)
 max_extrinsic_drift_px = 2.0

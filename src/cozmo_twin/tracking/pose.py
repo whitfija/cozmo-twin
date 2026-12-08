@@ -88,6 +88,7 @@ def solve(
     camera: Camera,
     max_rms: float,
     budget_s: float | None = None,
+    min_dots: int = 2,
 ) -> Pose | None:
     """try every way of matching blobs to dots of the same color.
 
@@ -96,6 +97,7 @@ def solve(
     budget_s: stop trying matches after this long and answer with the best so far (matches are
     tried largest first). with stray colored blobs the full search can take many seconds, so a
     live loop sets this; leave it None to search everything.
+    min_dots: fewest matched dots that make a pose (2 is the least that fixes x, y and yaw).
     """
     deadline = None if budget_s is None else perf_counter() + budget_s
     positions = np.array([m.pos for m in robot.markers])
@@ -109,7 +111,7 @@ def solve(
     for choice in product(*options):
         used = [(i, j) for i, j in enumerate(choice) if j is not None]
         keys = {(robot.markers[i].color, j) for i, j in used}
-        if len(used) >= 2 and len(keys) == len(used):
+        if len(used) >= min_dots and len(keys) == len(used):
             hypotheses.append(used)
     hypotheses.sort(key=len, reverse=True)
 
@@ -164,12 +166,13 @@ def follow(
     max_rms: float,
     prior: Pose,
     gate_px: float = 40.0,
+    min_dots: int = 2,
 ) -> Pose | None:
     """fast path for a video stream: start from the previous pose instead of trying every match.
 
     each dot is projected at the prior pose and takes the nearest blob of its color within
     gate_px (nearest pairs first, one blob per dot). if the fit is worse than max_rms the dot
-    with the largest error is dropped and the rest refined again, down to two dots. the result
+    with the largest error is dropped and the rest refined again, down to min_dots. the result
     has to pass the same facing check as `solve` and stay within a plausible jump of the prior.
     returns None when the prior does not explain the blobs; the caller then falls back to the
     full `solve`. the prior also settles the two-dot heading ambiguity, so the result is never
@@ -200,7 +203,7 @@ def follow(
         used_blobs.add((robot.markers[i].color, j))
         chosen.append((i, j))
 
-    while len(chosen) >= 2:
+    while len(chosen) >= min_dots:
         index = [i for i, _ in chosen]
         points = positions[index]
         pixels = np.array([blobs[robot.markers[i].color][j] for i, j in chosen])

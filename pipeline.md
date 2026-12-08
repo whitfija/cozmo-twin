@@ -73,11 +73,11 @@ uv run twin serve --results out/validation                  # step through the s
   diagonal (45 deg), then set the robot on the outline. the card can stay under the robot for the shot.
 - shoot after the final `extrinsics`, with the camera, L, lighting and focus untouched. keep head and lift at the same angles as for tracking.
 - `capture` keys: `s` save (then it jumps to the next row without an image), `n` / `p` next / previous row, `d` driver settings, `q` quit.
-  rerun it any time: rows that already have an image are skipped, `s` on a taken row retakes it. the "dots seen" line should show 2+ (4+ for the 6-DOF check).
+  rerun it any time: rows that already have an image are skipped, `s` on a taken row retakes it. the "dots seen" line should show 3+ (4+ for the 6-DOF check).
 - the report: absolute error per group (includes how well you placed the robot), step-to-step error for the slide and the rotation (a placement offset
   shared by both shots cancels), slide straightness, repeatability, and the free 6-DOF `cv2.solvePnP` check (tilt, height offset). a consistently
-  non-zero height offset means `plate.height_mm` or the dot heights in `robot.toml` are off. the `dots` column shows which shots had only 2 or 3.
-- at yaw 90 and -90 only the two yellow top dots face the camera: expect the weakest yaw there.
+  non-zero height offset means `plate.height_mm` or the dot heights in `robot.toml` are off. the `dots` column shows which shots had only 3.
+- at yaw 90 and -90 only the two yellow top dots face the camera, which is below the 3-dot minimum: the default plan shoots the grid at 0 / 180, and the two rotation rows at 90 / -90 will show as failed. that is expected.
 - `--truth`, `--images`, `--out`, `--calib` move the files; `run --no-plots` skips the pictures. the shots are plain png files named after the truth rows, so they can be kept and rerun after a retune.
 
 ## what to redo when something changes
@@ -96,7 +96,7 @@ uv run twin serve --results out/validation                  # step through the s
 - run `twin track --input` on a few saved shots and look at `out/overlays/`: black crosses are the detected dots,
   red circles are the model dots used for the pose. crosses with no circle mean extra blobs (retune or clear the
   background). circles away from their crosses mean a calibration or `robot.toml` problem.
-- a frame needs at least 2 dots that agree. if only the two yellow top dots show, the heading can be ambiguous.
+- a frame needs at least 3 dots that agree (`limits.min_dots` in `config/tracking.toml`). facing toward or away from the camera only the two yellow top dots show, so there is no pose then.
 - in live mode the `rate` line should mostly say `follow`. if it says `full` a lot, the dots keep getting lost,
   so check the lighting and the color tuning first.
 

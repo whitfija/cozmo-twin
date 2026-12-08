@@ -84,7 +84,7 @@ def run(
             f"{i + 1}/{len(rows)}  {t.name} [{t.group}]" + ("  (taken, s retakes)" if have else ""),
             f"centre on {corner_label(board, t.x, t.y)}, {heading_text(t.yaw_deg)}",
             f"x {t.x:.1f}  y {t.y:.1f}  yaw {t.yaw_deg:g}   |   dots seen: {dots}"
-            + ("" if seen >= 2 else "  (need 2+)"),
+            + ("" if seen >= tracker.min_dots else f"  (need {tracker.min_dots}+)"),
             message or f"{done}/{len(rows)} taken   s save | n p next/prev | d driver | q quit",
         ])
         if not size_ok:

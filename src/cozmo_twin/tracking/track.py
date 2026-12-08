@@ -12,6 +12,7 @@ from cozmo_twin.calibration.calibrate import undistort
 from cozmo_twin.capture.sources import list_images
 from cozmo_twin.config import DEFAULT_CONFIG_DIR, load_board, load_robot, load_tracking
 from cozmo_twin.core import geometry as g
+from cozmo_twin.tracking.pnp import pnp_check
 from cozmo_twin.tracking.pose import Camera, Pose, follow, place, solve
 from cozmo_twin.vision.markers import color_mask, find_blobs, to_hsv
 
@@ -43,6 +44,7 @@ class Result:
     overlay: np.ndarray  # the undistorted frame with the pose drawn on it
     pose: Pose | None  # set only when the record is ok
     mode: str  # "full" (all matches tried) or "follow" (started from the previous pose)
+    pnp: dict | None = None  # free 6-DOF solve of the matched dots (4+ dots), else None
 
 
 class Tracker:
@@ -53,7 +55,9 @@ class Tracker:
     ):
         self.solve_budget_s = solve_budget_s  # cap on the full search (live); None = no cap
         self.board, self.robot = load_board(config_dir), load_robot(config_dir)
-        self.max_rms = load_tracking(config_dir)["limits"]["max_reproj_px"]
+        limits = load_tracking(config_dir)["limits"]
+        self.max_rms = limits["max_reproj_px"]
+        self.min_dots = int(limits.get("min_dots", 2))  # fewer matched dots = no pose
         with (Path(config_dir or DEFAULT_CONFIG_DIR) / "colors.toml").open("rb") as f:
             colors = tomllib.load(f)
         self.limits = colors.pop("blob")
@@ -93,13 +97,16 @@ class Tracker:
 
         pose, mode = None, "full"
         if prior is not None:
-            pose = follow(blobs, self.robot, self.camera, self.max_rms, prior)
+            pose = follow(blobs, self.robot, self.camera, self.max_rms, prior, min_dots=self.min_dots)
             if pose is not None:
                 mode = "follow"
         if pose is None:
-            pose = solve(blobs, self.robot, self.camera, self.max_rms, self.solve_budget_s)
+            pose = solve(
+                blobs, self.robot, self.camera, self.max_rms, self.solve_budget_s, self.min_dots
+            )
 
         record = {"frame": name, "t": t, "ok": pose is not None and not pose.ambiguous}
+        free = pnp_check(self.robot, self.camera, blobs, pose) if record["ok"] else None
         for points in blobs.values():
             for x, y in points:
                 cv2.drawMarker(view, (round(x), round(y)), (0, 0, 0), cv2.MARKER_CROSS, 12, 2)
@@ -112,21 +119,27 @@ class Tracker:
                 "diag": {"reproj_px": round(pose.rms_px, 2), "n_markers": len(pose.matches)},
                 "reason": None,
             }
+            if free:
+                record["diag"] |= {
+                    "tilt_deg": round(free["tilt_deg"], 2),
+                    "z_offset_mm": round(free["dz_mm"], 2),
+                }
             self._draw_pose(view, pose)
             text = (
                 f"x {pose.x:.0f}  y {pose.y:.0f}  yaw {np.degrees(pose.yaw):.0f}  "
                 f"err {pose.rms_px:.1f}px  dots {len(pose.matches)}"
             )
         else:
-            text = (
-                f"heading ambiguous from {count} dots"
-                if pose
-                else f"no consistent pose from {count} dots"
-            )
+            if pose:
+                text = f"heading ambiguous from {count} dots"
+            elif count < self.min_dots:
+                text = f"{count} dots seen, need {self.min_dots}+"
+            else:
+                text = f"no consistent pose from {count} dots"
             record |= {"diag": {"n_markers": count}, "reason": text}
         cv2.rectangle(view, (0, 0), (620, 40), (0, 0, 0), -1)
         cv2.putText(view, text, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 1)
-        return Result(record, view, pose if record["ok"] else None, mode)
+        return Result(record, view, pose if record["ok"] else None, mode, free)
 
     def _draw_pose(self, view: np.ndarray, pose: Pose) -> None:
         cam, robot = self.camera, self.robot

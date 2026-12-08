@@ -97,8 +97,8 @@ writes `out/poses.jsonl` and `out/overlays/`. in an overlay, black crosses are d
 red circles are model dots used for the pose, grey circles are model dots not used.
 
 - needs measured dot positions in `config/robot.toml`.
-- a frame is `ok: false` if fewer than 2 dots agree, or if two different poses fit about equally
-  well (for example only the two yellow dots visible).
+- a frame is `ok: false` if fewer than 3 dots agree (`limits.min_dots` in `config/tracking.toml`), or if two different
+  poses fit about equally well. with 4+ dots matched, `diag.tilt_deg` and `diag.z_offset_mm` (free `cv2.solvePnP` solve) are added to the record.
 
 ## viewer
 
@@ -158,8 +158,8 @@ options: `capture --truth --images --calib --index --backend --flip` (same camer
 | `errors.png` | position error and signed yaw error per shot |
 | `pnp.png` | tilt against height offset of the free 6-DOF solve |
 
-the 6-DOF check (`cv2.solvePnP`, tilt and height offset) needs 4+ matched dots, so it skips shots where only the two yellow top dots (facing toward or
-away from the camera) or three dots are visible. absolute error includes how well the robot was placed; the step and repeatability numbers do not.
+the 6-DOF check (`cv2.solvePnP`, tilt and height offset) needs 4+ matched dots, so it skips shots with only three matched dots. the same two numbers
+are in every tracked record (`diag.tilt_deg`, `diag.z_offset_mm`), live included. absolute error includes how well the robot was placed; the step and repeatability numbers do not.
 
 ## live
 
