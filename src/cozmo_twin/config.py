@@ -45,13 +45,16 @@ class Board:
     wall: Face
     wall_plane_y_mm: float
     wall_bottom_z_mm: float
+    wall_x_offset_mm: float = 0.0  # sideways shift relative to the floor sheet
+    wall_yaw_deg: float = 0.0  # positive: right end farther back
+    wall_lean_deg: float = 0.0  # positive: top leans back
 
 
 @dataclass(frozen=True)
 class Marker:
     name: str
     pos: tuple[float, float, float]
-    hue: tuple[float, float]
+    color: str
 
 
 @dataclass(frozen=True)
@@ -59,6 +62,7 @@ class Robot:
     plate_height_mm: float
     markers: tuple[Marker, ...]
     plate_to_body: dict[str, float]
+    size_mm: tuple[float, float, float] | None = None  # length, width, height (display only)
 
 
 def _read(name: str, config_dir: Path | str | None) -> dict:
@@ -101,22 +105,31 @@ def load_board(config_dir: Path | str | None = None) -> Board:
             wall=_face("wall", data),
             wall_plane_y_mm=float(data["wall"]["plane_y_mm"]),
             wall_bottom_z_mm=float(data["wall"]["bottom_z_mm"]),
+            wall_x_offset_mm=float(data["wall"].get("x_offset_mm", 0.0)),
+            wall_yaw_deg=float(data["wall"].get("yaw_deg", 0.0)),
+            wall_lean_deg=float(data["wall"].get("lean_deg", 0.0)),
         )
     except KeyError as e:
         raise ConfigError(f"board.toml: missing {e}") from e
+
+
+def _size(table: dict | None) -> tuple[float, float, float] | None:
+    if not table:
+        return None
+    return float(table["length_mm"]), float(table["width_mm"]), float(table["height_mm"])
 
 
 def load_robot(config_dir: Path | str | None = None) -> Robot:
     data = _read("robot.toml", config_dir)
     try:
         markers = tuple(
-            Marker(m["name"], tuple(map(float, m["pos"])), tuple(map(float, m["hue"])))
-            for m in data["markers"]
+            Marker(m["name"], tuple(map(float, m["pos"])), str(m["color"])) for m in data["markers"]
         )
         robot = Robot(
             plate_height_mm=float(data["plate"]["height_mm"]),
             markers=markers,
             plate_to_body={k: float(v) for k, v in data["plate_to_body"].items()},
+            size_mm=_size(data.get("size")),
         )
     except KeyError as e:
         raise ConfigError(f"robot.toml: missing {e}") from e
@@ -124,8 +137,8 @@ def load_robot(config_dir: Path | str | None = None) -> Robot:
         raise ConfigError("robot.toml: need at least 4 markers")
     if len({m.name for m in markers}) != len(markers):
         raise ConfigError("robot.toml: marker names must be unique")
-    if any(len(m.pos) != 3 or len(m.hue) != 2 for m in markers):
-        raise ConfigError("robot.toml: pos needs 3 values and hue needs 2")
+    if any(len(m.pos) != 3 for m in markers):
+        raise ConfigError("robot.toml: pos needs 3 values")
     return robot
 
 
