@@ -16,6 +16,22 @@ def main(argv: list[str] | None = None) -> None:
     tune.add_argument("--index", type=int, default=0, help="camera index")
     tune.add_argument("--backend", choices=["dshow", "msmf", "any"], default="dshow")
     tune.add_argument("--flip", action="store_true", help="mirror the frame horizontally")
+    calibrate = sub.add_parser("calibrate", help="camera calibration")
+    steps = calibrate.add_subparsers(dest="step", required=True)
+    capture = steps.add_parser("capture", help="take the calibration images")
+    capture.add_argument("--out", type=Path, default=Path("data"))
+    capture.add_argument("--views", type=int, default=10)
+    capture.add_argument("--index", type=int, default=0, help="camera index")
+    capture.add_argument("--backend", choices=["dshow", "msmf", "any"], default="dshow")
+    capture.add_argument("--flip", action="store_true", help="mirror the frame horizontally")
+    for step, default, text in (
+        ("board", "data/calib", "measure where the wall is"),
+        ("intrinsics", "data/calib", "camera model from the calibration views"),
+        ("extrinsics", "data/session/empty_L.png", "camera pose from the empty-L shot"),
+    ):
+        p = steps.add_parser(step, help=text)
+        p.add_argument("--input", type=Path, default=Path(default))
+        p.add_argument("--out", type=Path, default=Path("out/calib"))
     args = parser.parse_args(argv)
 
     if args.command == "check-config":
@@ -23,6 +39,19 @@ def main(argv: list[str] | None = None) -> None:
         load_robot(args.config)
         load_tracking(args.config)
         print("config ok")
+    elif args.command == "calibrate" and args.step != "capture":
+        from cozmo_twin.calibration import calibrate as cal
+
+        step = {
+            "board": cal.measure_wall,
+            "intrinsics": cal.intrinsics,
+            "extrinsics": cal.extrinsics,
+        }[args.step]
+        step(args.input, args.out, args.config)
+    elif args.command == "calibrate":
+        from cozmo_twin.calibration.capture import run as run_capture
+
+        run_capture(args.config, args.out, args.views, args.index, args.backend, args.flip)
     elif args.command == "tune":
         from cozmo_twin.vision.tune import run
 

@@ -2,12 +2,12 @@
 
 | path | content | status |
 | --- | --- | --- |
-| `cli.py` | `twin` entry point | `check-config`, `tune` |
+| `cli.py` | `twin` entry point | `check-config`, `tune`, `calibrate` |
 | `config.py` | loads and validates `config/*.toml` | done |
-| `core/` | geometry, frame conversions | empty |
+| `core/` | geometry, frame conversions | `geometry.py` |
 | `capture/` | webcam, image and folder sources | `sources.py` (camera, image files) |
 | `vision/` | HSV, Harris, blobs, markers | `markers.py`, `tune.py` |
-| `calibration/` | board control points, calibration | `board.py` |
+| `calibration/` | board control points, calibration | `board.py`, `capture.py`, `calibrate.py` |
 | `tracking/` | plate pose, overlays | empty |
 | `evaluation/` | validation, synthetic data | empty |
 | `viewer/` | server and static web app | empty |
@@ -53,3 +53,36 @@ sliders: hue low / high (degrees, low > high wraps through red), min saturation,
 3. repeat with `2` (green) and `3` (yellow)
 4. check `m` for stray areas; raise min saturation or min value if there are many
 5. press `s`
+
+## calibration capture
+
+```
+uv run twin calibrate capture
+```
+
+takes 10 views of the L (move the L, not the camera), then one final empty shot where you will track.
+views go to `data/calib/`, the final shot to `data/session/empty_L.png`.
+
+| key | action |
+| --- | --- |
+| `s` | take the shot. refused unless both faces are detected, or if too close to an earlier view |
+| `u` | delete the last view |
+| `d` | camera driver settings |
+| `q` or `Esc` | quit; running again resumes |
+
+options: `--views N`, `--out DIR`, `--index N`, `--backend dshow|msmf|any`, `--flip`.
+to start over, delete `data/calib/`.
+
+## calibration
+
+run after capture, in this order:
+
+```
+uv run twin calibrate board        # measures the wall position; paste the values into board.toml
+uv run twin calibrate intrinsics   # writes out/calib/camera.json
+uv run twin calibrate extrinsics   # writes out/calib/extrinsics.json and an overlay image
+```
+
+- redo `board` only if the L is rebuilt or bent.
+- redo `extrinsics` (with a new empty shot) whenever the camera or the L moves.
+- corners are found with `cv2.findChessboardCornersSB`. `board` and the lens distortion also use cv2; the projection matrix, decomposition and extrinsics are in `core/geometry.py`.

@@ -23,5 +23,9 @@ square_mm = 22.0
 # actual wall
 measured_x_mm = 22.225
 measured_y_mm = 22.225
-plane_y_mm = 127.0          # Y of the wall's front face
-bottom_z_mm = 0.0           # height of the wall sheet's bottom edge above the floor surface
+# measured from the calibration shots with `twin calibrate board`
+plane_y_mm = 130.1
+bottom_z_mm = 1.9
+x_offset_mm = 0.3
+yaw_deg = 0.7
+lean_deg = 2.0

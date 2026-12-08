@@ -45,6 +45,9 @@ class Board:
     wall: Face
     wall_plane_y_mm: float
     wall_bottom_z_mm: float
+    wall_x_offset_mm: float = 0.0  # sideways shift relative to the floor sheet
+    wall_yaw_deg: float = 0.0  # positive: right end farther back
+    wall_lean_deg: float = 0.0  # positive: top leans back
 
 
 @dataclass(frozen=True)
@@ -101,6 +104,9 @@ def load_board(config_dir: Path | str | None = None) -> Board:
             wall=_face("wall", data),
             wall_plane_y_mm=float(data["wall"]["plane_y_mm"]),
             wall_bottom_z_mm=float(data["wall"]["bottom_z_mm"]),
+            wall_x_offset_mm=float(data["wall"].get("x_offset_mm", 0.0)),
+            wall_yaw_deg=float(data["wall"].get("yaw_deg", 0.0)),
+            wall_lean_deg=float(data["wall"].get("lean_deg", 0.0)),
         )
     except KeyError as e:
         raise ConfigError(f"board.toml: missing {e}") from e
