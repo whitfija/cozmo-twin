@@ -2,13 +2,17 @@
 
 digital twin experiments for an [anki cozmo](https://anki.bot/products/cozmo-robot), for CCNY [CSC I6716 - Computer Vision](https://ccny-graduate.catalog.cuny.edu/courses/0458041/general-aoYks) Fall 2026 course
 
+![logo](docs/img/logo.png)
+
 ## current scope:
+
 1. calibrate camera from printed checkerboard L (floor + back wall)
 2. find colored marker stickers (pink, green, yellow) on the robot
 3. solve the robot's floor pose (x, y, yaw) from the visible dots, in the checkerboard's world frame
 4. write json pose per frame, view on webpage with matching 3d cozmo model
 
 ### cozmo model
+
 see [model info](src/cozmo_twin/viewer/static/README.md)
 
 ## install
@@ -18,9 +22,11 @@ needs [uv](https://docs.astral.sh/uv/).
 ```bash
 uv sync
 ```
+
 requires python 3.14+
 
 ### prep platform
+
 ```
 uv run python src/tools/build_platform_pdf.py
 ```
@@ -49,6 +55,7 @@ step by step, what to redo when something changes, and troubleshooting: see [pip
 accuracy validation is step 5 there.
 
 ## status
+
 see the status section of the [project plan](PROJECT_PLAN.md). robot dot positions are in `config/robot.toml` (origin at the robot center).
 
 ## layout
@@ -60,5 +67,6 @@ tests/         synthetic-world tests
 ```
 
 ## docs
-- [pipeline](pipeline.md): full walkthrough, setup to live
+
+- [pipeline](docs/pipeline.md): full walkthrough, setup to live
 - [package layout](src/cozmo_twin/README.md): every command's keys and options
