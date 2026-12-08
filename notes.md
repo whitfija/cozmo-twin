@@ -36,8 +36,8 @@ robot markers (as built, differs from plan)
 
 ## 1. viewer with fake poses
 
-- [ ] export cozmo to `viewer/static/robot.glb` (glb, +Y up; no origin / scale / rotation needed, viewer fits it)
-- [ ] viewer shows the L (toggleable) and the model, stickers toggleable, orbit camera (built, check it in the browser)
+- [x] export cozmo to `viewer/static/robot.glb` (glb, +Y up; no origin / scale / rotation needed, viewer fits it)
+- [x] viewer shows the L (toggleable) and the model, stickers toggleable, orbit camera
 - [ ] `twin synth` drives it around, 90° yaw looks right (built; transforms checked in node, eyeball it)
 
 ## 2. physical setup
@@ -68,7 +68,7 @@ robot markers (as built, differs from plan)
 - [x] constrained pose (x, y, yaw) with overlay, ambiguity flag for weak 2-dot cases
 - [ ] full 6-DOF diagnostic (tilt, z offset); plan's homography path no longer fits non-coplanar dots, use `cv2.solvePnP` as reference
 - [x] folder mode -> `poses.jsonl` + overlays
-- [ ] paged viewer for the folder results (`twin serve --results out`, built, check it)
+- [x] paged viewer for the folder results (`twin serve --results out`)
 - [x] re-run `twin track` on `data/captures` with measured dots: 0.1-2.7 px, all 4 ok
 - [ ] tests for markers / track (only pose is covered)
 
@@ -84,7 +84,8 @@ robot markers (as built, differs from plan)
 
 ## 8. live + deliverables
 
-- [ ] `--live` with WebSocket
+- [x] `twin track --live`: camera thread (newest frame only), fast `follow` from the last pose, full search capped at 120 ms, MJPEG overlay + WebSocket poses, viewer smoothing / hold / stall notice, `--record`, `--replay` (no camera). 34 tests
+- [ ] run `--live` on the real webcam: check fps, `follow` vs `full` share, dropouts while driving
 - [ ] demo layout, record with OBS
 - [ ] report
 - [ ] presentation
@@ -97,11 +98,10 @@ robot markers (as built, differs from plan)
 ## decisions open
 
 - [ ] corners + color thresholding: keep cv2 (say so in report) or write by hand (A1/A4)?
-- [ ] README usage lists `track --live`, `serve`, `synth`; they do not exist yet
 
 ---
 # next
 
-1. look at the viewer: `twin synth`, then export `robot.glb`, then `twin serve` on a fresh `twin track` run
+1. try `twin track --live` with the real camera and robot (then `--record` a short drive)
 2. accuracy capture pipeline (grid + rotations, truth csv) + `twin validate`
-3. live
+3. demo recording (`?demo=1` + OBS)

@@ -2,13 +2,13 @@
 
 | path | content | status |
 | --- | --- | --- |
-| `cli.py` | `twin` entry point | `check-config`, `tune`, `calibrate`, `track` |
+| `cli.py` | `twin` entry point | `check-config`, `tune`, `calibrate`, `track` (`--input` / `--live`), `serve`, `synth` |
 | `config.py` | loads and validates `config/*.toml` | done |
 | `core/` | geometry, frame conversions | `geometry.py`, `frames.py` (world <-> viewer) |
-| `capture/` | webcam, image and folder sources | `sources.py` (camera, image files) |
+| `capture/` | webcam, image and folder sources | `sources.py` (camera, image files), `live.py` (frame-grabber thread, folder replay) |
 | `vision/` | HSV, Harris, blobs, markers | `markers.py`, `tune.py` |
 | `calibration/` | board control points, calibration | `board.py`, `capture.py`, `calibrate.py` |
-| `tracking/` | robot pose (x, y, yaw), overlays | `pose.py`, `track.py` (no 6-DOF diagnostic yet) |
+| `tracking/` | robot pose (x, y, yaw), overlays | `pose.py`, `track.py` (`Tracker`), `live.py` (live loop) (no 6-DOF diagnostic yet) |
 | `evaluation/` | validation, synthetic data | `synth.py` (planned: `twin validate`) |
 | `viewer/` | server and static web app | `server.py`, `static/` (page, three.js vendored) |
 
@@ -121,4 +121,20 @@ see [model notes](viewer/static/README.md) for exporting the robot from Blender.
 | `?demo=1` | recording layout: overlay image left, 3D right |
 
 frames with `ok: false` stay in the list and the 3D robot is hidden for them. the scene is in mm: world X right, Y toward the wall, Z up, converted by `core/frames.py` (and `scene.js`, which must match).
-a producer can send pose JSON to `ws://127.0.0.1:8000/ws` and every open viewer shows it (this is how `--live` will work).
+a producer can send pose JSON to `ws://127.0.0.1:8000/ws` and every open viewer shows it.
+
+## live
+
+```
+uv run twin track --live --open                        # webcam 0, opens the viewer
+uv run twin track --live --index 1 --flip              # another camera; --flip if you captured with it
+uv run twin track --live --record out/live             # also write out/live/poses.jsonl
+uv run twin track --live --replay data/captures        # no camera: loop a folder at --replay-fps
+```
+
+runs the viewer server and the tracker in one process (`--port`, default 8000). the camera must give the calibrated
+resolution (1280x720) or the stream stops with a message. the page shows the annotated camera view
+(`/live.mjpg`) and a `rate` line: fps, ms per frame, and `follow` (started from the last pose) or `full`
+(searched every match, capped at 120 ms). `smooth live motion` eases the model between poses; short dropouts
+(under 0.5 s) keep the last pose, longer ones hide the robot, and the page says when no data arrives.
+use the same camera index, backend and `--flip` as `twin calibrate capture`, and redo `extrinsics` if the camera moved.

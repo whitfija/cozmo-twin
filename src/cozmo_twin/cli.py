@@ -32,10 +32,20 @@ def main(argv: list[str] | None = None) -> None:
         p = steps.add_parser(step, help=text)
         p.add_argument("--input", type=Path, default=Path(default))
         p.add_argument("--out", type=Path, default=Path("out/calib"))
-    track = sub.add_parser("track", help="robot pose from saved images")
-    track.add_argument("--input", type=Path, required=True, help="image or folder")
+    track = sub.add_parser("track", help="robot pose from saved images, or live from the camera")
+    track.add_argument("--input", type=Path, help="image or folder (-> out/poses.jsonl)")
+    track.add_argument("--live", action="store_true", help="camera -> viewer in real time")
     track.add_argument("--out", type=Path, default=Path("out"))
     track.add_argument("--calib", type=Path, default=Path("out/calib"))
+    track.add_argument("--index", type=int, default=0, help="camera index (--live)")
+    track.add_argument("--backend", choices=["dshow", "msmf", "any"], default="dshow")
+    track.add_argument("--flip", action="store_true", help="mirror like the calibration capture")
+    track.add_argument("--replay", type=Path, help="--live from an image folder, no camera")
+    track.add_argument("--replay-fps", type=float, default=10.0)
+    track.add_argument("--port", type=int, default=8000, help="viewer port (--live)")
+    track.add_argument("--model", type=Path, help="glb file (--live)")
+    track.add_argument("--record", type=Path, help="--live: also write poses.jsonl to this folder")
+    track.add_argument("--open", action="store_true", help="--live: open the viewer in a browser")
     serve = sub.add_parser("serve", help="3D viewer in the browser")
     serve.add_argument("--results", type=Path, default=Path("out"), help="folder with poses.jsonl")
     serve.add_argument("--model", type=Path, help="glb file (default viewer/static/robot.glb)")
@@ -65,9 +75,21 @@ def main(argv: list[str] | None = None) -> None:
 
         run_capture(args.config, args.out, args.views, args.index, args.backend, args.flip)
     elif args.command == "track":
-        from cozmo_twin.tracking.track import run as run_track
+        if args.live == (args.input is not None):
+            parser.error("track: give exactly one of --input or --live")
+        if args.replay and not args.live:
+            parser.error("track: --replay goes with --live")
+        if args.live:
+            from cozmo_twin.tracking.live import run as run_live
 
-        run_track(args.input, args.out, args.calib, args.config)
+            run_live(
+                args.calib, args.config, args.index, args.backend, args.flip, args.replay,
+                args.replay_fps, args.port, args.model, args.record, args.open,
+            )
+        else:
+            from cozmo_twin.tracking.track import run as run_track
+
+            run_track(args.input, args.out, args.calib, args.config)
     elif args.command in ("serve", "synth"):
         from cozmo_twin.viewer.server import serve as run_server
 

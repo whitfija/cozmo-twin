@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { makeRig, applyPose, fallbackBox, fitModel, sheetGeometry, wToV } from './scene.js';
+import { makeRig, fallbackBox, fitModel, sheetGeometry, wToV, quatWToV } from './scene.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -93,12 +93,20 @@ if (info.model) {
 } else useFallback('no glb found');
 
 // ---- trail
+// a three.js position buffer cannot grow, so allocate it once and move the draw range
+const MAX_TRAIL = 5000;
+const trailPos = new THREE.BufferAttribute(new Float32Array(MAX_TRAIL * 3), 3);
+trailPos.setUsage(THREE.DynamicDrawUsage);
 const trail = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffa94d }));
+trail.geometry.setAttribute('position', trailPos);
+trail.geometry.setDrawRange(0, 0);
 trail.frustumCulled = false;
 scene.add(trail);
 function setTrail(poses) {
-  const pts = poses.filter((p) => p.ok && p.pos_mm).map((p) => wToV([p.pos_mm[0], p.pos_mm[1], 1.2]));
-  trail.geometry.setFromPoints(pts);
+  const pts = poses.filter((p) => p.ok && p.pos_mm).slice(-MAX_TRAIL).map((p) => wToV([p.pos_mm[0], p.pos_mm[1], 1.2]));
+  pts.forEach((v, i) => trailPos.setXYZ(i, v.x, v.y, v.z));
+  trail.geometry.setDrawRange(0, pts.length);
+  trailPos.needsUpdate = true;
 }
 
 // ---- views
@@ -144,17 +152,28 @@ function readout(p, extra = '') {
     (p.ok
       ? `<dt>x, y</dt><dd>${f1(p.pos_mm[0])}, ${f1(p.pos_mm[1])} mm</dd><dt>yaw</dt><dd>${f1(p.yaw_deg)}&deg;</dd>`
       : '') +
-    `<dt>reproj</dt><dd>${f1(d.reproj_px, 2)} px</dd><dt>dots</dt><dd>${d.n_markers ?? '-'}</dd>`;
+    `<dt>reproj</dt><dd>${f1(d.reproj_px, 2)} px</dd><dt>dots</dt><dd>${d.n_markers ?? '-'}</dd>` +
+    (d.fps != null ? `<dt>rate</dt><dd>${f1(d.fps)} fps &middot; ${f1(d.ms, 0)} ms &middot; ${d.mode}</dd>` : '');
 }
 let last = null;
-function show(p, history) {
-  rig.group.visible = !!p.ok;
+const target = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
+const SMOOTH_RATE = 16; // 1/s, about a 60 ms time constant
+const HOLD_MS = 500; // live: keep showing the last pose through short dropouts
+const STALL_MS = 1500; // live: no records at all for this long = the tracker is stuck
+const smoothing = () => mode === 'live' && $('smooth').checked;
+function poseTarget(p) {
+  target.pos.copy(wToV(p.pos_mm));
+  if (p.quat_wxyz) target.quat.copy(quatWToV(p.quat_wxyz));
+  else target.quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (p.yaw_deg * Math.PI) / 180);
+}
+function show(p, history, hold = false) {
+  const wasVisible = rig.group.visible;
+  if (!hold) rig.group.visible = !!p.ok;
   if (p.ok) {
-    applyPose(rig, p);
-    if ($('follow').checked) { // keep the orbit centred on the robot without jumping the camera
-      const delta = rig.group.position.clone().sub(controls.target);
-      controls.target.add(delta);
-      camera.position.add(delta);
+    poseTarget(p);
+    if (!smoothing() || !wasVisible) { // folder stepping, or the robot just (re)appeared: no glide
+      rig.group.position.copy(target.pos);
+      rig.group.quaternion.copy(target.quat);
     }
   }
   setTrail(history);
@@ -200,25 +219,55 @@ if (frames.length) {
   readout({ ok: false, frame: '-', reason: 'waiting for poses (live / synth)' });
 }
 
-// ---- live poses (twin synth, later twin track --live)
+// ---- live poses (twin track --live, twin synth)
 const live = [];
+let lastOk = 0, lastMsg = performance.now(), stalled = false, sawLive = false;
+if (info.live) { // the annotated camera view, streamed as MJPEG
+  const img = $('shot');
+  img.hidden = false;
+  $('shotnote').hidden = true;
+  img.onerror = () => setTimeout(() => (img.src = `/live.mjpg?t=${Date.now()}`), 1000);
+  img.src = '/live.mjpg';
+}
 function connect() {
   const ws = new WebSocket(`ws://${location.host}/ws`);
   ws.onmessage = (e) => {
     const p = JSON.parse(e.data);
+    const now = performance.now();
+    lastMsg = now; stalled = false; sawLive = true;
     if (mode === 'folder') { mode = 'live'; $('pagerbox').hidden = true; }
     live.push(p);
     if (live.length > 400) live.shift();
-    show(p, live);
-    readout(p, '(live)');
-    $('shotnote').hidden = false;
-    $('shot').hidden = true;
+    if (p.ok) lastOk = now;
+    const hold = !p.ok && rig.group.visible && now - lastOk < HOLD_MS;
+    show(p, live, hold);
+    readout(p, hold ? '(live, holding last pose)' : '(live)');
+    if (!info.live) { $('shotnote').hidden = false; $('shot').hidden = true; }
   };
   ws.onclose = () => setTimeout(connect, 2000);
 }
 connect();
 
+const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  if (rig.group.visible) {
+    if (smoothing()) {
+      const k = 1 - Math.exp(-SMOOTH_RATE * dt);
+      rig.group.position.lerp(target.pos, k);
+      rig.group.quaternion.slerp(target.quat, k);
+    }
+    if ($('follow').checked) { // keep the orbit centred on the robot without jumping the camera
+      const delta = rig.group.position.clone().sub(controls.target);
+      controls.target.add(delta);
+      camera.position.add(delta);
+    }
+  }
+  if (mode === 'live' && sawLive && !stalled && performance.now() - lastMsg > STALL_MS) {
+    stalled = true;
+    rig.group.visible = false;
+    readout({ ok: false, frame: '-', reason: 'no data from the tracker (stopped, or the camera stalled)' });
+  }
   controls.update();
   renderer.render(scene, camera);
 });

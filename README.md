@@ -40,9 +40,10 @@ uv run twin track --input data/captures            # image or folder -> out/pose
 ```bash
 uv run twin synth                                  # viewer with fake poses, no camera
 uv run twin serve --results out                    # viewer over out/poses.jsonl
+uv run twin track --live --open                    # webcam -> pose -> viewer, in real time
 ```
 
-planned, not built yet: `twin validate`, `twin track --live`.
+planned, not built yet: `twin validate`.
 
 ## status
 see the status section of the [project plan](PROJECT_PLAN.md). robot dot positions are in `config/robot.toml` (origin at the robot center).

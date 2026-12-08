@@ -6,17 +6,18 @@ This supersedes `PROJECT_PLAN_REVISED.md` (box + SDK ground truth + VR) and the 
 
 ---
 
-## 0. Status (updated 2026-12-07)
+## 0. Status (updated 2026-12-08)
 
-Calibration, colour tuning and floor-pose tracking work on saved images. Robot dots are measured (`config/robot.toml`, origin at robot center). Still open: an accuracy capture set, the viewer, validation and live mode. The design below is the original plan; where the build differs, the deviation table says so, and the "as built" notes in later sections win.
+Calibration, colour tuning and floor-pose tracking work on saved images. Robot dots are measured (`config/robot.toml`, origin at robot center). The viewer and live mode work (live checked on replayed captures, not yet on the webcam). Still open: an accuracy capture set and validation. The design below is the original plan; where the build differs, the deviation table says so, and the "as built" notes in later sections win.
 
 **Working now**
 - Config loading, board model, platform PDF (`src/tools/build_platform_pdf.py`).
-- `twin tune` (HSV colours -> `config/colors.toml`), `twin calibrate capture | board | intrinsics | extrinsics`, `twin track --input`.
+- `twin tune` (HSV colours -> `config/colors.toml`), `twin calibrate capture | board | intrinsics | extrinsics`, `twin track --input`, `twin track --live`, `twin serve`, `twin synth`.
 - Camera 1280x720: fx 913, fy 909, strong radial distortion (k1 -0.198, k2 0.456). RMS: intrinsics 0.84 px own / 0.54 px cv2; extrinsics 0.77 px own / 0.44 px cv2. Camera is about 267 mm in front of and 212 mm above the floor origin, pitched about 24° down.
 - Tracking on `data/captures` (4 frames) with measured dots: all `ok`, reprojection 0.1-2.7 px (limit 3.0), one frame solved from only 2 dots. No ground truth yet, so accuracy is unquantified.
-- Viewer: `twin synth` and `twin serve --results out` (aiohttp + vendored three.js): the L as two checkerboard sheets (toggle), stickers (toggle, see-through), orbit camera, view presets, trail, paged frames with the overlay image, `?demo=1` layout, WebSocket relay for live. Model is `viewer/static/robot.glb`, centered and scaled by the viewer. Built and unit-tested; not yet seen with the real glb.
-- 18 tests pass (config, calibration, pose, frames, server).
+- Viewer: `twin synth` and `twin serve --results out` (aiohttp + vendored three.js): the L as two checkerboard sheets (toggle), stickers (toggle, see-through), orbit camera, view presets, trail, paged frames with the overlay image, `?demo=1` layout, WebSocket relay for live. Model is `viewer/static/robot.glb`, centered and scaled by the viewer. Checked in the browser with the real glb.
+- Live (`twin track --live`): a camera thread keeps only the newest frame; each frame starts from the last good pose (`pose.follow`: nearest blob per dot, drop the worst dot if over the limit, jump limit 60 mm / 60°) and falls back to the full search, capped at 120 ms. Poses go out over the WebSocket, the overlay as MJPEG (`/live.mjpg`). The viewer smooths motion, holds the last pose through 0.5 s dropouts and says when the tracker stalls. `--record DIR` writes `poses.jsonl`; `--replay DIR` stands in for the camera. On the replayed captures: about 30-40 ms per frame on the fast path, 50-140 ms on the full search.
+- 34 tests pass (config, calibration, pose, frames, server, live).
 
 **Deviations from this plan**
 
@@ -30,7 +31,7 @@ Calibration, colour tuning and floor-pose tracking work on saved images. Robot d
 | Marker detection by hand | cv2 HSV, contours, ellipse fill test | See library policy; say so in the report. |
 | Pose origin at plate centre | Origin at the robot center, `plate.height_mm = 34.925` (center height above floor); `plate_to_body` is loaded but unused | Pick the origin to match the model origin. |
 | Python 3.11, flat modules, `calib/` | Python 3.14, subpackages (`core capture vision calibration tracking evaluation viewer`), calibration in `out/calib/` | |
-| CLI incl. `serve synth validate --live` | `check-config tune calibrate track serve synth`; `validate` and `--live` missing | |
+| CLI incl. `serve synth validate --live` | `check-config tune calibrate track (--input / --live) serve synth`; `validate` missing | Live runs the server in the same process (`--port`, `--record`, `--replay`, `--open`). |
 | Viewer at `viewer/` with `models/cozmo.glb`; split `server.py` at package root | `viewer/server.py`, `viewer/static/`, model at `viewer/static/robot.glb`; frames in `core/frames.py`, synth in `evaluation/synth.py` | Viewer scales and centers the glb itself (length from `[size]` in `robot.toml`), so no Blender origin / scale prep. |
 
 **Open decisions**
@@ -40,9 +41,9 @@ Calibration, colour tuning and floor-pose tracking work on saved images. Robot d
 4. Two-dot poses are weak in yaw. Decide whether to raise the minimum to 3, or keep two plus the ambiguity check.
 
 **Next**
-1. Check the viewer in a browser (`twin synth`, then with `robot.glb`, then `twin serve` on a fresh `twin track` run); fix what looks wrong.
+1. Run `twin track --live` on the webcam with the robot driving; note fps and dropouts.
 2. Accuracy capture pipeline (grid positions, 45° / 90° rotations, a 3-square slide, 5 repeats, truth csv) and `twin validate`.
-3. `--live`.
+3. Demo recording (`?demo=1` + OBS).
 
 ---
 
@@ -383,15 +384,15 @@ Vertical slice first: settle the riskiest integration (frames and viewer) before
 
 | # | Milestone | Done when | Status |
 | --- | --- | --- | --- |
-| 0 | `uv` project, config loader, geometry + frames helpers, synthetic tests | Synthetic calibration and plate pose recover known values | Done, except the W -> V frames helper |
-| 1 | Viewer with **synthetic** poses (`twin synth`) | GLB Cozmo drives around the L in the browser, and a 90° yaw looks right | Built (`twin synth`); needs a look with the real glb |
+| 0 | `uv` project, config loader, geometry + frames helpers, synthetic tests | Synthetic calibration and plate pose recover known values | Done |
+| 1 | Viewer with **synthetic** poses (`twin synth`) | GLB Cozmo drives around the L in the browser, and a 90° yaw looks right | Done |
 | 2 | Print and build the L, mark the robot, capture calibration images and an empty-L shot | Sharp, focus locked, corners on both faces | L, captures done. Robot dots measured. |
 | 3 | Corner labeling + calibration | Reprojection RMS reported, `K` consistent across images | Done (0.84 px own, 0.54 px cv2) |
 | 4 | Marker detection | Labeled centroids on every test frame, overlay looks right | Done (cv2 based) |
 | 5 | Pose (full + constrained) + overlay | Axes drawn on the robot, `(x, y, yaw)` per frame in W | Constrained done; full 6-DOF open; accuracy unquantified until validation |
-| 6 | Folder mode end to end | Folder -> `poses.jsonl` -> paged viewer | Done in code (`twin serve`); needs a look |
+| 6 | Folder mode end to end | Folder -> `poses.jsonl` -> paged viewer | Done |
 | 7 | Validation (§8) | Error table and plots | Not started |
-| 8 | `--live` + WebSocket | Model follows the real robot | Not started |
+| 8 | `--live` + WebSocket | Model follows the real robot | Built, works on replayed captures; not yet tried on the webcam |
 | 8b | Demo and report material | A recorded take with the demo layout, validation table, own-vs-`cv2` comparison, and figures for the report | Not started |
 | 9 | Phase 2: head and lift | Joint angles tracked, nodes animate | Not started |
 | 10 | Stretch (pick one) | SDK validation, virtual camera, clicked-landmark pose, second camera | Not started |

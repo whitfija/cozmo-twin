@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 from itertools import product
+from time import perf_counter
 
 import numpy as np
 
@@ -82,13 +83,21 @@ def _floor_point(pixel, camera, z):
 
 
 def solve(
-    blobs: dict[str, np.ndarray], robot: Robot, camera: Camera, max_rms: float
+    blobs: dict[str, np.ndarray],
+    robot: Robot,
+    camera: Camera,
+    max_rms: float,
+    budget_s: float | None = None,
 ) -> Pose | None:
     """try every way of matching blobs to dots of the same color.
 
     the winner explains the most blobs with error under max_rms; ties go to the lower error.
     blobs: color -> (N, 2) undistorted pixel centroids.
+    budget_s: stop trying matches after this long and answer with the best so far (matches are
+    tried largest first). with stray colored blobs the full search can take many seconds, so a
+    live loop sets this; leave it None to search everything.
     """
+    deadline = None if budget_s is None else perf_counter() + budget_s
     positions = np.array([m.pos for m in robot.markers])
     normals = _facing(positions)
     z = robot.plate_height_mm
@@ -107,6 +116,8 @@ def solve(
     found: list[Pose] = []
     for used in hypotheses:
         if found and len(used) < len(found[0].matches):
+            break
+        if deadline is not None and perf_counter() > deadline:
             break
         index = [i for i, _ in used]
         points = positions[index]
@@ -140,3 +151,74 @@ def solve(
         for c in rivals
     )
     return replace(best, ambiguous=different)
+
+
+MAX_JUMP_MM = 60.0  # `follow` gives up if the refined pose is farther than this from the prior
+MAX_JUMP_DEG = 60.0
+
+
+def follow(
+    blobs: dict[str, np.ndarray],
+    robot: Robot,
+    camera: Camera,
+    max_rms: float,
+    prior: Pose,
+    gate_px: float = 40.0,
+) -> Pose | None:
+    """fast path for a video stream: start from the previous pose instead of trying every match.
+
+    each dot is projected at the prior pose and takes the nearest blob of its color within
+    gate_px (nearest pairs first, one blob per dot). if the fit is worse than max_rms the dot
+    with the largest error is dropped and the rest refined again, down to two dots. the result
+    has to pass the same facing check as `solve` and stay within a plausible jump of the prior.
+    returns None when the prior does not explain the blobs; the caller then falls back to the
+    full `solve`. the prior also settles the two-dot heading ambiguity, so the result is never
+    `ambiguous`.
+    """
+    positions = np.array([m.pos for m in robot.markers])
+    normals = _facing(positions)
+    z = robot.plate_height_mm
+    predicted = g.project(
+        place(positions, prior.x, prior.y, prior.yaw, z), camera.K, camera.R, camera.T
+    )
+
+    pairs = []
+    for i, marker in enumerate(robot.markers):
+        found = blobs.get(marker.color)
+        if found is None:
+            continue
+        for j, pixel in enumerate(found):
+            d = float(np.hypot(*(predicted[i] - pixel)))
+            if d <= gate_px:
+                pairs.append((d, i, j))
+    pairs.sort()
+    used_dots, used_blobs, chosen = set(), set(), []
+    for _, i, j in pairs:
+        if i in used_dots or (robot.markers[i].color, j) in used_blobs:
+            continue
+        used_dots.add(i)
+        used_blobs.add((robot.markers[i].color, j))
+        chosen.append((i, j))
+
+    while len(chosen) >= 2:
+        index = [i for i, _ in chosen]
+        points = positions[index]
+        pixels = np.array([blobs[robot.markers[i].color][j] for i, j in chosen])
+        p, error = _refine([prior.x, prior.y, prior.yaw], points, pixels, camera, z)
+        if error <= max_rms:
+            break
+        per_dot = np.linalg.norm(_residual(p, points, pixels, camera, z).reshape(-1, 2), axis=1)
+        chosen.pop(int(np.argmax(per_dot)))
+    else:
+        return None
+
+    turned = normals[index] @ _rotation(p[2]).T
+    if np.any(np.sum(turned * (camera.center - place(points, *p, z)), axis=1) <= 0):
+        return None
+    yaw = float((p[2] + np.pi) % (2 * np.pi) - np.pi)
+    moved = np.hypot(p[0] - prior.x, p[1] - prior.y)
+    turn = abs(np.degrees(np.angle(np.exp(1j * (yaw - prior.yaw)))))
+    if moved > MAX_JUMP_MM or turn > MAX_JUMP_DEG:
+        return None
+    matches = {robot.markers[i].name: j for i, j in chosen}
+    return Pose(float(p[0]), float(p[1]), yaw, error, matches)
