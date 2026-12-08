@@ -37,7 +37,12 @@ uv run twin calibrate extrinsics
 uv run twin track --input data/captures            # image or folder -> out/poses.jsonl
 ```
 
-planned, not built yet: `twin serve`, `twin synth`, `twin validate`, `twin track --live`.
+```bash
+uv run twin synth                                  # viewer with fake poses, no camera
+uv run twin serve --results out                    # viewer over out/poses.jsonl
+```
+
+planned, not built yet: `twin validate`, `twin track --live`.
 
 ## status
 see the status section of the [project plan](PROJECT_PLAN.md). robot dot positions are in `config/robot.toml` (origin at the robot center).

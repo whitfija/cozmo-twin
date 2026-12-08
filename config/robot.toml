@@ -1,12 +1,15 @@
-# colored dots on Cozmo
-# measured in inches and converted to mm.
-
+# Colored dots on Cozmo, measured in inches and converted to mm.
 # Robot frame: origin at the CENTER of the robot (middle of length, width and height),
 # +X front, +Y left, +Z up (mm). color names a table in colors.toml.
 # plate.height_mm is the height of that center above the floor (half of the 2.75 in body height).
 # whole robot: length 4 in (101.6 mm), width 2.25 in (57.15 mm), height 2.75 in (69.85 mm)
 [plate]
 height_mm = 34.925
+
+[size]                      # whole robot, for the viewer's model scale
+length_mm = 101.6
+width_mm = 57.15
+height_mm = 69.85
 
 [[markers]]
 name = "left_front"

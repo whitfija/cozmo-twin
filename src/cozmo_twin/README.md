@@ -4,13 +4,13 @@
 | --- | --- | --- |
 | `cli.py` | `twin` entry point | `check-config`, `tune`, `calibrate`, `track` |
 | `config.py` | loads and validates `config/*.toml` | done |
-| `core/` | geometry, frame conversions | `geometry.py` (no W -> V helper yet) |
+| `core/` | geometry, frame conversions | `geometry.py`, `frames.py` (world <-> viewer) |
 | `capture/` | webcam, image and folder sources | `sources.py` (camera, image files) |
 | `vision/` | HSV, Harris, blobs, markers | `markers.py`, `tune.py` |
 | `calibration/` | board control points, calibration | `board.py`, `capture.py`, `calibrate.py` |
 | `tracking/` | robot pose (x, y, yaw), overlays | `pose.py`, `track.py` (no 6-DOF diagnostic yet) |
-| `evaluation/` | validation, synthetic data | empty (planned: `twin validate`, `twin synth`) |
-| `viewer/` | server and static web app | empty (model files only, gitignored) |
+| `evaluation/` | validation, synthetic data | `synth.py` (planned: `twin validate`) |
+| `viewer/` | server and static web app | `server.py`, `static/` (page, three.js vendored) |
 
 printable platform: `src/tools/build_platform_pdf.py`. See the [project plan](../../PROJECT_PLAN.md).
 
@@ -99,3 +99,26 @@ red circles are model dots used for the pose, grey circles are model dots not us
 - needs measured dot positions in `config/robot.toml`.
 - a frame is `ok: false` if fewer than 2 dots agree, or if two different poses fit about equally
   well (for example only the two yellow dots visible).
+
+## viewer
+
+```
+uv run twin synth                    # fake poses on a lap of the floor, no camera needed
+uv run twin serve --results out      # pages through out/poses.jsonl with the overlay images
+```
+
+open http://127.0.0.1:8000/. options: `--port N`, `--model PATH` (default `viewer/static/robot.glb`), `synth --fps N`.
+see [model notes](viewer/static/README.md) for exporting the robot from Blender.
+
+| control | action |
+| --- | --- |
+| drag / wheel / right-drag | rotate / zoom / pan the view |
+| `front` `top` `side` `angle` | view presets (the front one is roughly the webcam's view) |
+| follow robot | orbit centre tracks the robot |
+| show: floor, wall, stickers, model, trail, robot axes, grid | toggles |
+| stickers see-through, model opacity | see the dots through the body |
+| left / right, Home / End, slider, list | step through frames (`serve` only) |
+| `?demo=1` | recording layout: overlay image left, 3D right |
+
+frames with `ok: false` stay in the list and the 3D robot is hidden for them. the scene is in mm: world X right, Y toward the wall, Z up, converted by `core/frames.py` (and `scene.js`, which must match).
+a producer can send pose JSON to `ws://127.0.0.1:8000/ws` and every open viewer shows it (this is how `--live` will work).

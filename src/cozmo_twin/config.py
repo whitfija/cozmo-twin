@@ -62,6 +62,7 @@ class Robot:
     plate_height_mm: float
     markers: tuple[Marker, ...]
     plate_to_body: dict[str, float]
+    size_mm: tuple[float, float, float] | None = None  # length, width, height (display only)
 
 
 def _read(name: str, config_dir: Path | str | None) -> dict:
@@ -112,6 +113,12 @@ def load_board(config_dir: Path | str | None = None) -> Board:
         raise ConfigError(f"board.toml: missing {e}") from e
 
 
+def _size(table: dict | None) -> tuple[float, float, float] | None:
+    if not table:
+        return None
+    return float(table["length_mm"]), float(table["width_mm"]), float(table["height_mm"])
+
+
 def load_robot(config_dir: Path | str | None = None) -> Robot:
     data = _read("robot.toml", config_dir)
     try:
@@ -122,6 +129,7 @@ def load_robot(config_dir: Path | str | None = None) -> Robot:
             plate_height_mm=float(data["plate"]["height_mm"]),
             markers=markers,
             plate_to_body={k: float(v) for k, v in data["plate_to_body"].items()},
+            size_mm=_size(data.get("size")),
         )
     except KeyError as e:
         raise ConfigError(f"robot.toml: missing {e}") from e

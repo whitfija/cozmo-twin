@@ -36,6 +36,14 @@ def main(argv: list[str] | None = None) -> None:
     track.add_argument("--input", type=Path, required=True, help="image or folder")
     track.add_argument("--out", type=Path, default=Path("out"))
     track.add_argument("--calib", type=Path, default=Path("out/calib"))
+    serve = sub.add_parser("serve", help="3D viewer in the browser")
+    serve.add_argument("--results", type=Path, default=Path("out"), help="folder with poses.jsonl")
+    serve.add_argument("--model", type=Path, help="glb file (default viewer/static/robot.glb)")
+    serve.add_argument("--port", type=int, default=8000)
+    synth = sub.add_parser("synth", help="viewer driven by fake poses, no camera")
+    synth.add_argument("--model", type=Path)
+    synth.add_argument("--port", type=int, default=8000)
+    synth.add_argument("--fps", type=float, default=20.0)
     args = parser.parse_args(argv)
 
     if args.command == "check-config":
@@ -60,6 +68,12 @@ def main(argv: list[str] | None = None) -> None:
         from cozmo_twin.tracking.track import run as run_track
 
         run_track(args.input, args.out, args.calib, args.config)
+    elif args.command in ("serve", "synth"):
+        from cozmo_twin.viewer.server import serve as run_server
+
+        synthetic = args.command == "synth"
+        results = None if synthetic else args.results
+        run_server(results, args.model, args.port, args.config, args.fps if synthetic else 0.0)
     elif args.command == "tune":
         from cozmo_twin.vision.tune import run
 
