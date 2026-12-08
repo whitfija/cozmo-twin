@@ -1,0 +1,21 @@
+# Written by `twin tune` (press s). hue in degrees, saturation and value 0..1.
+
+[blob]
+min_area_px = 400
+max_area_px = 5000
+min_ellipse_fill = 0.85
+
+[pink]
+hue = [298, 345]
+min_saturation = 0.19
+min_value = 0.43
+
+[green]
+hue = [113, 150]
+min_saturation = 0.32
+min_value = 0.38
+
+[yellow]
+hue = [25, 76]
+min_saturation = 0.37
+min_value = 0.28
