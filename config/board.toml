@@ -13,7 +13,7 @@ squares_x = 8               # inner corners must be odd x even (here 7 x 4)
 squares_y = 5
 square_mm = 22.0            # nominal size, used for printing
 # actual wall
-measured_x_mm = 22.225
+measured_x_mm = 21.8
 measured_y_mm = 22.225
 
 [wall]
@@ -21,7 +21,7 @@ squares_x = 8
 squares_y = 5
 square_mm = 22.0
 # actual wall
-measured_x_mm = 22.225
+measured_x_mm = 21.8
 measured_y_mm = 22.225
 # measured from the calibration shots with `twin calibrate board`
 plane_y_mm = 130.1
