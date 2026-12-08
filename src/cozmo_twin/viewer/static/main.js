@@ -73,6 +73,26 @@ const rig = makeRig(info.robot);
 rig.group.visible = false;
 scene.add(rig.group);
 const sizeMm = info.robot.size_mm;
+
+// ---- truth ghost: where the robot was really put (records from `twin validate run` carry `truth`)
+const ghost = new THREE.Group();
+ghost.visible = false;
+{
+  const [l, w, h] = sizeMm ?? [101.6, 57.15, 69.85];
+  const material = new THREE.LineBasicMaterial({ color: 0x00e5ff });
+  ghost.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(l, h, w)), material));
+  const nose = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(l * 0.8, 0, 0)];
+  ghost.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(nose), material));
+}
+scene.add(ghost);
+let ghostOn = true;
+function setGhost(p) {
+  const t = p.truth;
+  ghost.visible = !!t && ghostOn;
+  if (!t) return;
+  ghost.position.copy(wToV(t.pos_mm));
+  ghost.rotation.y = (t.yaw_deg * Math.PI) / 180; // a yaw about world +Z is the same angle about viewer +Y
+}
 const scaleParam = params.get('scale') ? parseFloat(params.get('scale')) : undefined;
 let modelRoot = null;
 function useFallback(why) {
@@ -126,6 +146,7 @@ const showing = {
   stickers: (v) => (rig.stickers.visible = v), grid: (v) => (grid.visible = v), trail: (v) => (trail.visible = v),
   model: (v) => { rig.holder.visible = v; if (rig.fallback) rig.fallback.visible = v; },
   axes: (v) => (rig.frame.getObjectByName('axes').visible = v),
+  truth: (v) => { ghostOn = v; if (last) setGhost(last); },
 };
 document.querySelectorAll('[data-show]').forEach((box) => (box.onchange = () => showing[box.dataset.show](box.checked)));
 $('xray').onchange = () => {
@@ -152,6 +173,13 @@ function readout(p, extra = '') {
     (p.ok
       ? `<dt>x, y</dt><dd>${f1(p.pos_mm[0])}, ${f1(p.pos_mm[1])} mm</dd><dt>yaw</dt><dd>${f1(p.yaw_deg)}&deg;</dd>`
       : '') +
+    (p.truth
+      ? `<dt>truth</dt><dd>${f1(p.truth.pos_mm[0])}, ${f1(p.truth.pos_mm[1])} mm, yaw ${f1(p.truth.yaw_deg)}&deg; <small>${p.truth.group}</small></dd>`
+      : '') +
+    (p.err
+      ? `<dt>error</dt><dd>${f1(p.err.pos_mm, 2)} mm (dx ${f1(p.err.dx, 2)}, dy ${f1(p.err.dy, 2)}) &middot; yaw ${p.err.yaw_deg >= 0 ? '+' : ''}${f1(p.err.yaw_deg, 2)}&deg;</dd>`
+      : '') +
+    (d.tilt_deg != null ? `<dt>6-DOF</dt><dd>tilt ${f1(d.tilt_deg)}&deg; &middot; dz ${f1(d.z_offset_mm)} mm</dd>` : '') +
     `<dt>reproj</dt><dd>${f1(d.reproj_px, 2)} px</dd><dt>dots</dt><dd>${d.n_markers ?? '-'}</dd>` +
     (d.fps != null ? `<dt>rate</dt><dd>${f1(d.fps)} fps &middot; ${f1(d.ms, 0)} ms &middot; ${d.mode}</dd>` : '');
 }
@@ -177,6 +205,7 @@ function show(p, history, hold = false) {
     }
   }
   setTrail(history);
+  setGhost(p);
   last = p;
 }
 
@@ -199,7 +228,7 @@ if (frames.length) {
   $('slider').max = frames.length - 1;
   frames.forEach((p, k) => {
     const row = document.createElement('div');
-    row.innerHTML = `<span>${p.frame}</span><span class="${p.ok ? '' : 'x'}">${p.ok ? (p.diag?.reproj_px ?? '') + ' px' : 'no pose'}</span>`;
+    row.innerHTML = `<span>${p.frame}</span><span class="${p.ok ? '' : 'x'}">${p.ok ? (p.err ? p.err.pos_mm.toFixed(1) + ' mm' : (p.diag?.reproj_px ?? '') + ' px') : 'no pose'}</span>`;
     row.onclick = () => showFrame(k);
     $('list').appendChild(row);
   });

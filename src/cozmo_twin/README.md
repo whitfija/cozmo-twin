@@ -2,17 +2,17 @@
 
 | path | content | status |
 | --- | --- | --- |
-| `cli.py` | `twin` entry point | `check-config`, `tune`, `calibrate`, `track` (`--input` / `--live`), `serve`, `synth` |
+| `cli.py` | `twin` entry point | `check-config`, `tune`, `calibrate`, `track` (`--input` / `--live`), `serve`, `synth`, `validate` (`plan` / `capture` / `run`) |
 | `config.py` | loads and validates `config/*.toml` | done |
 | `core/` | geometry, frame conversions | `geometry.py`, `frames.py` (world <-> viewer) |
 | `capture/` | webcam, image and folder sources | `sources.py` (camera, image files), `live.py` (frame-grabber thread, folder replay) |
 | `vision/` | HSV, Harris, blobs, markers | `markers.py`, `tune.py` |
 | `calibration/` | board control points, calibration | `board.py`, `capture.py`, `calibrate.py` |
-| `tracking/` | robot pose (x, y, yaw), overlays | `pose.py`, `track.py` (`Tracker`), `live.py` (live loop) (no 6-DOF diagnostic yet) |
-| `evaluation/` | validation, synthetic data | `synth.py` (planned: `twin validate`) |
+| `tracking/` | robot pose (x, y, yaw), overlays | `pose.py`, `track.py` (`Tracker`), `live.py` (live loop) (6-DOF only as a cross-check in `evaluation/validate.py`) |
+| `evaluation/` | validation, synthetic data | `synth.py`, `validate.py` (plan, measure, report, plots), `capture.py` (guided shots) |
 | `viewer/` | server and static web app | `server.py`, `static/` (page, three.js vendored) |
 
-printable platform: `src/tools/build_platform_pdf.py`. See the [project plan](../../PROJECT_PLAN.md).
+printable platform and placement cards: `src/tools/build_platform_pdf.py` (`--card`). See the [project plan](../../PROJECT_PLAN.md).
 
 ## color tuning
 
@@ -118,10 +118,48 @@ see [model notes](viewer/static/README.md) for exporting the robot from Blender.
 | show: floor, wall, stickers, model, trail, robot axes, grid | toggles |
 | stickers see-through, model opacity | see the dots through the body |
 | left / right, Home / End, slider, list | step through frames (`serve` only) |
+| truth ghost | cyan box at the true placement, for results from `twin validate run` |
 | `?demo=1` | recording layout: overlay image left, 3D right |
 
 frames with `ok: false` stay in the list and the 3D robot is hidden for them. the scene is in mm: world X right, Y toward the wall, Z up, converted by `core/frames.py` (and `scene.js`, which must match).
 a producer can send pose JSON to `ws://127.0.0.1:8000/ws` and every open viewer shows it.
+
+## validation
+
+```
+uv run twin validate plan                    # data/validation/truth.csv (--force overwrites)
+uv run python src/tools/build_platform_pdf.py --card    # out/card.pdf, placement cards (--paper a4)
+uv run twin validate capture                 # one shot per row of the csv -> data/validation/<name>.png
+uv run twin validate run                     # out/validation/
+uv run twin serve --results out/validation   # step through, with the true placement as a ghost
+```
+
+truth csv columns: `name, group, x_mm, y_mm, yaw_deg` (world frame; yaw 0 = robot front along +X, 90 = toward the wall). names become file
+names (letters, digits, `_ - .`). groups the report treats specially: `slide` and `rotation` (compared shot to shot), any group whose rows are all the
+same placement (repeatability), any group whose placements lie on a line (straightness). other groups only get the absolute error.
+
+| capture key | action |
+| --- | --- |
+| `s` | save the shot for the current row (retakes if taken), go to the next row without an image |
+| `n` `p` | next / previous row |
+| `d` | camera driver settings |
+| `q` or `Esc` | quit; running again resumes |
+
+options: `capture --truth --images --calib --index --backend --flip` (same camera settings as every other camera step); `run --truth --images --out --calib --no-plots`.
+
+`run` writes to `--out` (default `out/validation/`):
+
+| file | content |
+| --- | --- |
+| `report.md` | tables: absolute error per group, step to step, straightness, repeatability, 6-DOF cross-check, every shot |
+| `summary.json`, `results.csv` | the same numbers for the report or a spreadsheet |
+| `poses.jsonl`, `overlays/` | tracked poses with `truth` and `err`, overlays with the true footprint in cyan; open with `twin serve --results` |
+| `floor_map.png` | the floor: true heading (grey), measured heading (colour), position error arrows drawn x10 |
+| `errors.png` | position error and signed yaw error per shot |
+| `pnp.png` | tilt against height offset of the free 6-DOF solve |
+
+the 6-DOF check (`cv2.solvePnP`, tilt and height offset) needs 4+ matched dots, so it skips shots where only the two yellow top dots (facing toward or
+away from the camera) or three dots are visible. absolute error includes how well the robot was placed; the step and repeatability numbers do not.
 
 ## live
 

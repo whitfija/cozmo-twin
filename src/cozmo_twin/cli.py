@@ -46,6 +46,25 @@ def main(argv: list[str] | None = None) -> None:
     track.add_argument("--model", type=Path, help="glb file (--live)")
     track.add_argument("--record", type=Path, help="--live: also write poses.jsonl to this folder")
     track.add_argument("--open", action="store_true", help="--live: open the viewer in a browser")
+    validate = sub.add_parser("validate", help="accuracy against known placements")
+    vsteps = validate.add_subparsers(dest="step", required=True)
+    truth_default = Path("data/validation/truth.csv")
+    vplan = vsteps.add_parser("plan", help="write a truth csv of placements on the floor corners")
+    vplan.add_argument("--truth", type=Path, default=truth_default)
+    vplan.add_argument("--force", action="store_true", help="overwrite an existing csv")
+    vcap = vsteps.add_parser("capture", help="take one shot per truth row with the camera")
+    vcap.add_argument("--truth", type=Path, default=truth_default)
+    vcap.add_argument("--images", type=Path, default=Path("data/validation"))
+    vcap.add_argument("--calib", type=Path, default=Path("out/calib"))
+    vcap.add_argument("--index", type=int, default=0, help="camera index")
+    vcap.add_argument("--backend", choices=["dshow", "msmf", "any"], default="dshow")
+    vcap.add_argument("--flip", action="store_true", help="mirror like the calibration capture")
+    vrun = vsteps.add_parser("run", help="track the shots, compare with the truth, write a report")
+    vrun.add_argument("--truth", type=Path, default=truth_default)
+    vrun.add_argument("--images", type=Path, default=Path("data/validation"))
+    vrun.add_argument("--out", type=Path, default=Path("out/validation"))
+    vrun.add_argument("--calib", type=Path, default=Path("out/calib"))
+    vrun.add_argument("--no-plots", action="store_true")
     serve = sub.add_parser("serve", help="3D viewer in the browser")
     serve.add_argument("--results", type=Path, default=Path("out"), help="folder with poses.jsonl")
     serve.add_argument("--model", type=Path, help="glb file (default viewer/static/robot.glb)")
@@ -96,6 +115,19 @@ def main(argv: list[str] | None = None) -> None:
         synthetic = args.command == "synth"
         results = None if synthetic else args.results
         run_server(results, args.model, args.port, args.config, args.fps if synthetic else 0.0)
+    elif args.command == "validate":
+        from cozmo_twin.evaluation import validate as val
+
+        if args.step == "plan":
+            val.plan(args.truth, args.force, args.config)
+        elif args.step == "capture":
+            from cozmo_twin.evaluation.capture import run as run_capture
+
+            run_capture(
+                args.truth, args.images, args.calib, args.config, args.index, args.backend, args.flip
+            )
+        else:
+            val.run(args.truth, args.images, args.out, args.calib, args.config, not args.no_plots)
     elif args.command == "tune":
         from cozmo_twin.vision.tune import run
 

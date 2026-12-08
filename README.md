@@ -26,6 +26,7 @@ uv run python src/tools/build_platform_pdf.py
 ```
 
 writes `out/platform.pdf` (floor and back wall, US Letter; `--paper a4` for A4). print at 100% / actual size and check the scale bar.
+`--card` writes `out/card.pdf` instead: robot placement cards for `twin validate`.
 
 ## usage
 
@@ -39,10 +40,13 @@ uv run twin track --input data/captures            # image or folder -> out/pose
 uv run twin serve --results out                    # viewer over out/poses.jsonl
 uv run twin track --live --open                    # webcam -> pose -> viewer, in real time
 uv run twin synth                                  # viewer with fake poses, no camera
+uv run twin validate plan                          # truth csv: 29 placements on floor corners
+uv run twin validate capture                       # one camera shot per placement
+uv run twin validate run                           # error tables + plots in out/validation/
 ```
 
 step by step, what to redo when something changes, and troubleshooting: see [pipeline](pipeline.md).
-planned, not built yet: `twin validate`.
+accuracy validation is step 5 there.
 
 ## status
 see the status section of the [project plan](PROJECT_PLAN.md). robot dot positions are in `config/robot.toml` (origin at the robot center).

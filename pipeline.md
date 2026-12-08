@@ -58,6 +58,28 @@ uv run twin track --live --record out/live       # also save the poses
 uv run twin track --live --replay data/captures  # test without a camera
 ```
 
+## 5. validate the accuracy
+
+```bash
+uv run twin validate plan                                   # -> data/validation/truth.csv (29 placements, edit it if you like)
+uv run python src/tools/build_platform_pdf.py --card        # -> out/card.pdf: print at 100%, cut on the outline, punch the centre
+uv run twin validate capture                                # camera shows the next placement; put the robot there, press s
+uv run twin validate run                                    # -> out/validation/report.md, plots, poses.jsonl
+uv run twin serve --results out/validation                  # step through the shots, cyan ghost = where it really was
+```
+
+- the truth is the checkerboard: every placement is a floor inner corner (`corner (col 4, row 2)` on screen), with the robot centre over it.
+  put the card's hole over the corner and turn it until the edge ticks sit on the grid lines (0 / 90 deg) or the dashed lines sit on the
+  diagonal (45 deg), then set the robot on the outline. the card can stay under the robot for the shot.
+- shoot after the final `extrinsics`, with the camera, L, lighting and focus untouched. keep head and lift at the same angles as for tracking.
+- `capture` keys: `s` save (then it jumps to the next row without an image), `n` / `p` next / previous row, `d` driver settings, `q` quit.
+  rerun it any time: rows that already have an image are skipped, `s` on a taken row retakes it. the "dots seen" line should show 2+ (4+ for the 6-DOF check).
+- the report: absolute error per group (includes how well you placed the robot), step-to-step error for the slide and the rotation (a placement offset
+  shared by both shots cancels), slide straightness, repeatability, and the free 6-DOF `cv2.solvePnP` check (tilt, height offset). a consistently
+  non-zero height offset means `plate.height_mm` or the dot heights in `robot.toml` are off. the `dots` column shows which shots had only 2 or 3.
+- at yaw 90 and -90 only the two yellow top dots face the camera: expect the weakest yaw there.
+- `--truth`, `--images`, `--out`, `--calib` move the files; `run --no-plots` skips the pictures. the shots are plain png files named after the truth rows, so they can be kept and rerun after a retune.
+
 ## what to redo when something changes
 
 | change | redo |
@@ -66,7 +88,8 @@ uv run twin track --live --replay data/captures  # test without a camera
 | camera focus, zoom or resolution changed | all of step 2 |
 | lighting changed, or dots missed / stray blobs | step 3 |
 | L rebuilt or bent | `board`, then all of step 2 |
-| stickers moved | re-measure them in `robot.toml` (and step 3 if the colors changed) |
+| stickers moved | re-measure them in `robot.toml` (and step 3 if the colors changed), then rerun `validate run` |
+| camera or L moved after the validation shots | shoot the validation set again (`validate capture` skips existing images, so delete `data/validation/*.png`) |
 
 ## if tracking is finicky
 
@@ -77,4 +100,4 @@ uv run twin track --live --replay data/captures  # test without a camera
 - in live mode the `rate` line should mostly say `follow`. if it says `full` a lot, the dots keep getting lost,
   so check the lighting and the color tuning first.
 
-other commands: `uv run twin synth` drives the viewer with fake poses, no camera needed. planned, not built yet: `twin validate`.
+other commands: `uv run twin synth` drives the viewer with fake poses, no camera needed.
