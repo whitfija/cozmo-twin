@@ -6,16 +6,16 @@ max_area_px = 5000
 min_ellipse_fill = 0.85
 
 [pink]
-hue = [298, 345]
-min_saturation = 0.19
-min_value = 0.43
+hue = [300, 343]
+min_saturation = 0.35
+min_value = 0.40
 
 [green]
-hue = [113, 150]
-min_saturation = 0.32
-min_value = 0.38
+hue = [95, 170]
+min_saturation = 0.38
+min_value = 0.25
 
 [yellow]
-hue = [25, 76]
-min_saturation = 0.37
-min_value = 0.28
+hue = [36, 68]
+min_saturation = 0.38
+min_value = 0.45

@@ -1,37 +1,38 @@
-# Marker plate on Cozmo. PLACEHOLDER values: replace with your measurements.
-# Plate frame: origin at plate center, +X Cozmo's front, +Y left, +Z up (mm).
+# Colored dots on Cozmo. PLACEHOLDER positions: replace with your measurements.
+# Robot frame: origin on the floor under the middle of the robot,
+# +X front, +Y left, +Z up (mm). color names a table in colors.toml.
 [plate]
 height_mm = 0.0   # origin is now at floor level
 
 [[markers]]
 name = "left_front"
 pos = [20.0, 28.0, 15.0]
-hue = [330, 355] # pink
+color = "pink"
 
 [[markers]]
 name = "left_back"
 pos = [-25.0, 28.0, 12.0]
-hue = [330, 355] # pink
+color = "pink"
 
 [[markers]]
 name = "right_front"
 pos = [20.0, -28.0, 15.0]
-hue = [90, 150] # green
+color = "green"
 
 [[markers]]
 name = "right_back"
 pos = [-25.0, -28.0, 12.0]
-hue = [90, 150] # green
+color = "green"
 
 [[markers]]
 name = "top_front"
 pos = [10.0, 0.0, 70.0]
-hue = [45, 70] # yellow
+color = "yellow"
 
 [[markers]]
 name = "top_back"
 pos = [-12.0, 0.0, 70.0]
-hue = [45, 70] # yellow
+color = "yellow"
 
 [plate_to_body]             # plate frame -> model origin
 x = 0.0

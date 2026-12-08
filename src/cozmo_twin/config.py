@@ -54,7 +54,7 @@ class Board:
 class Marker:
     name: str
     pos: tuple[float, float, float]
-    hue: tuple[float, float]
+    color: str
 
 
 @dataclass(frozen=True)
@@ -116,8 +116,7 @@ def load_robot(config_dir: Path | str | None = None) -> Robot:
     data = _read("robot.toml", config_dir)
     try:
         markers = tuple(
-            Marker(m["name"], tuple(map(float, m["pos"])), tuple(map(float, m["hue"])))
-            for m in data["markers"]
+            Marker(m["name"], tuple(map(float, m["pos"])), str(m["color"])) for m in data["markers"]
         )
         robot = Robot(
             plate_height_mm=float(data["plate"]["height_mm"]),
@@ -130,8 +129,8 @@ def load_robot(config_dir: Path | str | None = None) -> Robot:
         raise ConfigError("robot.toml: need at least 4 markers")
     if len({m.name for m in markers}) != len(markers):
         raise ConfigError("robot.toml: marker names must be unique")
-    if any(len(m.pos) != 3 or len(m.hue) != 2 for m in markers):
-        raise ConfigError("robot.toml: pos needs 3 values and hue needs 2")
+    if any(len(m.pos) != 3 for m in markers):
+        raise ConfigError("robot.toml: pos needs 3 values")
     return robot
 
 

@@ -32,6 +32,10 @@ def main(argv: list[str] | None = None) -> None:
         p = steps.add_parser(step, help=text)
         p.add_argument("--input", type=Path, default=Path(default))
         p.add_argument("--out", type=Path, default=Path("out/calib"))
+    track = sub.add_parser("track", help="robot pose from saved images")
+    track.add_argument("--input", type=Path, required=True, help="image or folder")
+    track.add_argument("--out", type=Path, default=Path("out"))
+    track.add_argument("--calib", type=Path, default=Path("out/calib"))
     args = parser.parse_args(argv)
 
     if args.command == "check-config":
@@ -52,6 +56,10 @@ def main(argv: list[str] | None = None) -> None:
         from cozmo_twin.calibration.capture import run as run_capture
 
         run_capture(args.config, args.out, args.views, args.index, args.backend, args.flip)
+    elif args.command == "track":
+        from cozmo_twin.tracking.track import run as run_track
+
+        run_track(args.input, args.out, args.calib, args.config)
     elif args.command == "tune":
         from cozmo_twin.vision.tune import run
 

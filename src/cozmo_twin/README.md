@@ -2,15 +2,15 @@
 
 | path | content | status |
 | --- | --- | --- |
-| `cli.py` | `twin` entry point | `check-config`, `tune`, `calibrate` |
+| `cli.py` | `twin` entry point | `check-config`, `tune`, `calibrate`, `track` |
 | `config.py` | loads and validates `config/*.toml` | done |
-| `core/` | geometry, frame conversions | `geometry.py` |
+| `core/` | geometry, frame conversions | `geometry.py` (no W -> V helper yet) |
 | `capture/` | webcam, image and folder sources | `sources.py` (camera, image files) |
 | `vision/` | HSV, Harris, blobs, markers | `markers.py`, `tune.py` |
 | `calibration/` | board control points, calibration | `board.py`, `capture.py`, `calibrate.py` |
-| `tracking/` | plate pose, overlays | empty |
-| `evaluation/` | validation, synthetic data | empty |
-| `viewer/` | server and static web app | empty |
+| `tracking/` | robot pose (x, y, yaw), overlays | `pose.py`, `track.py` (no 6-DOF diagnostic yet) |
+| `evaluation/` | validation, synthetic data | empty (planned: `twin validate`, `twin synth`) |
+| `viewer/` | server and static web app | empty (model files only, gitignored) |
 
 printable platform: `src/tools/build_platform_pdf.py`. See the [project plan](../../PROJECT_PLAN.md).
 
@@ -86,3 +86,16 @@ uv run twin calibrate extrinsics   # writes out/calib/extrinsics.json and an ove
 - redo `board` only if the L is rebuilt or bent.
 - redo `extrinsics` (with a new empty shot) whenever the camera or the L moves.
 - corners are found with `cv2.findChessboardCornersSB`. `board` and the lens distortion also use cv2; the projection matrix, decomposition and extrinsics are in `core/geometry.py`.
+
+## tracking
+
+```
+uv run twin track --input data/shots     # an image or a folder
+```
+
+writes `out/poses.jsonl` and `out/overlays/`. in an overlay, black crosses are detected dots,
+red circles are model dots used for the pose, grey circles are model dots not used.
+
+- needs measured dot positions in `config/robot.toml`.
+- a frame is `ok: false` if fewer than 2 dots agree, or if two different poses fit about equally
+  well (for example only the two yellow dots visible).

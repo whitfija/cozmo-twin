@@ -4,8 +4,8 @@ digital twin experiments for an [anki cozmo](https://anki.bot/products/cozmo-rob
 
 ## current scope:
 1. calibrate camera from printed checkerboard L (floor + back wall)
-2. find colored marker stickers
-3. solve plate's pose from marker points, in the checkboard's world frame
+2. find colored marker stickers (pink, green, yellow) on the robot
+3. solve the robot's floor pose (x, y, yaw) from the visible dots, in the checkerboard's world frame
 4. write json pose per frame, view on webpage with matching 3d cozmo model
 
 ### cozmo model
@@ -18,7 +18,7 @@ needs [uv](https://docs.astral.sh/uv/).
 ```bash
 uv sync
 ```
-requires python 3.11+
+requires python 3.14+
 
 ### prep platform
 ```
@@ -29,13 +29,18 @@ writes `out/platform.pdf` (floor and back wall, US Letter; `--paper a4` for A4).
 
 ## usage
 ```bash
-uv run twin calibrate intrinsics --input data/calib/
-uv run twin calibrate extrinsics --input data/session/empty_L.jpg
-uv run twin track --input data/session/frames/
-uv run twin track --live --source 0
-uv run twin serve --results out/
-uv run twin synth            # fake poses, no camera
+uv run twin tune                                   # tune marker colors
+uv run twin calibrate capture                      # 10 views + empty-L shot
+uv run twin calibrate board                        # measure the wall
+uv run twin calibrate intrinsics
+uv run twin calibrate extrinsics
+uv run twin track --input data/captures            # image or folder -> out/poses.jsonl
 ```
+
+planned, not built yet: `twin serve`, `twin synth`, `twin validate`, `twin track --live`.
+
+## status
+see the status section of the [project plan](PROJECT_PLAN.md). robot dot positions in `config/robot.toml` are placeholders until measured.
 
 ## layout
 

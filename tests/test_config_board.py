@@ -10,7 +10,7 @@ from cozmo_twin.config import ConfigError, load_board, load_robot, load_tracking
 def test_shipped_configs_load():
     board = load_board()
     assert board.floor.inner_corners
-    assert len(load_robot().markers) == 4
+    assert len(load_robot().markers) >= 4
     assert load_tracking()
 
 
