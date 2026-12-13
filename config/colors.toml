@@ -17,5 +17,5 @@ min_value = 0.25
 
 [yellow]
 hue = [36, 68]
-min_saturation = 0.38
+min_saturation = 0.22      # was 0.38; dots read 0.27-0.35 in the warm/dim shots
 min_value = 0.45
